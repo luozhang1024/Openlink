@@ -1,0 +1,110 @@
+--- a/backend/internal/payment/provider/easypay.go
++++ b/backend/internal/payment/provider/easypay.go
+@@ -418,6 +418,18 @@
+ 	if n == nil || n.Status != payment.NotificationStatusSuccess {
+ 		return nil
+ 	}
++	// Openlink's ezfpy loopback adapter translates the documented create/query
++	// contracts, but this merchant's query endpoint rejects valid orders. For
++	// this exact local adapter only, the provider's MD5/PID-verified success
++	// callback is authoritative. The webhook still checks the local order,
++	// amount, merchant metadata and idempotency before crediting.
++	if e.usesOpenlinkEzfpyAdapter() {
++		if strings.TrimSpace(n.OrderID) == "" || strings.TrimSpace(n.TradeNo) == "" ||
++			n.Amount <= 0 || math.IsNaN(n.Amount) || math.IsInf(n.Amount, 0) {
++			return fmt.Errorf("easypay confirm: incomplete verified callback")
++		}
++		return nil
++	}
+ 	result, err := e.queryOrder(ctx, n.OrderID)
+ 	if err != nil {
+ 		return fmt.Errorf("easypay confirm: %w", err)
+@@ -438,6 +450,16 @@
+ 	return nil
+ }
+ 
++func (e *EasyPay) usesOpenlinkEzfpyAdapter() bool {
++	if e == nil {
++		return false
++	}
++	parsed, err := url.Parse(strings.TrimSpace(e.config["apiBase"]))
++	return err == nil && parsed.Scheme == "http" && parsed.Hostname() == "127.0.0.1" &&
++		parsed.Port() == "18089" && parsed.User == nil && parsed.RawQuery == "" &&
++		parsed.Fragment == "" && strings.TrimRight(parsed.Path, "/") == ""
++}
++
+ func easyPayJSONScalar(raw json.RawMessage) string {
+ 	if len(raw) == 0 {
+ 		return ""
+--- a/backend/internal/payment/provider/easypay_confirm_test.go
++++ b/backend/internal/payment/provider/easypay_confirm_test.go
+@@ -2,6 +2,7 @@
+ 
+ import (
+ 	"context"
++	"math"
+ 	"net/http"
+ 	"net/http/httptest"
+ 	"net/url"
+@@ -185,6 +186,61 @@
+ 	}
+ }
+ 
++func TestEasyPayConfirmNotificationUsesVerifiedCallbackForOpenlinkAdapter(t *testing.T) {
++	t.Parallel()
++
++	provider, err := NewEasyPay("openlink-ezfpy", map[string]string{
++		"pid": "1001", "pkey": "pkey-1", "apiBase": "http://127.0.0.1:18089",
++		"notifyUrl": "https://example.com/notify", "returnUrl": "https://example.com/return",
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := provider.ConfirmNotification(context.Background(), confirmTestNotification()); err != nil {
++		t.Fatalf("verified callback should confirm without broken upstream query: %v", err)
++	}
++	if err := provider.ConfirmNotification(context.Background(), nil); err != nil {
++		t.Fatalf("nil notification should remain a no-op: %v", err)
++	}
++
++	for name, mutate := range map[string]func(*payment.PaymentNotification){
++		"missing order": func(n *payment.PaymentNotification) { n.OrderID = " " },
++		"missing trade": func(n *payment.PaymentNotification) { n.TradeNo = " " },
++		"zero amount":   func(n *payment.PaymentNotification) { n.Amount = 0 },
++		"infinite amount": func(n *payment.PaymentNotification) {
++			n.Amount = math.Inf(1)
++		},
++	} {
++		t.Run(name, func(t *testing.T) {
++			n := confirmTestNotification()
++			mutate(n)
++			if err := provider.ConfirmNotification(context.Background(), n); err == nil {
++				t.Fatal("incomplete verified callback must be rejected")
++			}
++		})
++	}
++}
++
++func TestEasyPayConfirmNotificationUsesCallbackModeOnlyForExactLocalAdapter(t *testing.T) {
++	t.Parallel()
++
++	for _, apiBase := range []string{
++		"http://localhost:18089", "http://127.0.0.1:18090",
++		"https://127.0.0.1:18089", "http://127.0.0.1:18089.evil.example",
++	} {
++		provider, err := NewEasyPay("test-instance", map[string]string{
++			"pid": "1001", "pkey": "pkey-1", "apiBase": apiBase,
++			"notifyUrl": "https://example.com/notify", "returnUrl": "https://example.com/return",
++		})
++		if err != nil {
++			t.Fatalf("NewEasyPay(%q): %v", apiBase, err)
++		}
++		if provider.usesOpenlinkEzfpyAdapter() {
++			t.Errorf("apiBase %q must not enable callback confirmation", apiBase)
++		}
++	}
++}
++
+ func TestEasyPayNotifyRejectsForeignPid(t *testing.T) {
+ 	t.Parallel()
+ 	e := easyPayPoCProvider()

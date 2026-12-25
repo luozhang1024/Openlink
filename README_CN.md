@@ -18,6 +18,7 @@
 
 </div>
 
+本仓库的 Openlink 定制、加密备份与迁移说明见 [deploy/openlink/README.md](deploy/openlink/README.md)。线上数据与密钥单独备份，不随源码入库。
 
 ## ⚠️ 重要提醒
 

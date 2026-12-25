@@ -1,0 +1,21 @@
+[Unit]
+Description=Openlink loopback-only ezfpy protocol adapter
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+ExecStart=/usr/bin/python3 -B %h/Openlink/payment/openlink-ezfpy-bridge.py --port 18089
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+MemoryMax=96M
+TasksMax=16
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=default.target

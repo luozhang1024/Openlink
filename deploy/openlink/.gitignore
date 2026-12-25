@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.olbak
+RECOVERY-KEY*
+manifest.json
+.env*
+!.env.example
+*private*
+initial-admin.txt
+deployment.json
+tunnel-info.json
+data/
+postgres_data/
+redis_data/

@@ -1,0 +1,71 @@
+version: '2.4'
+services:
+  app:
+    image: '${OPENLINK_APP_IMAGE:-weishaw/sub2api@sha256:fe0b8037503d51f10a1bbd097379b2d8c5e4ab56b862768a82861a3c6910f3ae}'
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 768m
+    volumes: ['./data:/app/data']
+    environment:
+      AUTO_SETUP: 'true'
+      SERVER_HOST: '127.0.0.1'
+      SERVER_PORT: '${OPENLINK_PORT}'
+      SERVER_MODE: release
+      RUN_MODE: standard
+      DATABASE_HOST: '127.0.0.1'
+      DATABASE_PORT: '${OPENLINK_DB_PORT}'
+      DATABASE_USER: openlink
+      DATABASE_DBNAME: openlink
+      DATABASE_PASSWORD: '${POSTGRES_PASSWORD}'
+      DATABASE_SSLMODE: disable
+      REDIS_HOST: '127.0.0.1'
+      REDIS_PORT: '${OPENLINK_REDIS_PORT}'
+      REDIS_PASSWORD: '${REDIS_PASSWORD}'
+      ADMIN_EMAIL: '${ADMIN_EMAIL}'
+      ADMIN_PASSWORD: '${ADMIN_PASSWORD}'
+      JWT_SECRET: '${JWT_SECRET}'
+      TOTP_ENCRYPTION_KEY: '${TOTP_ENCRYPTION_KEY}'
+      HTTP_PROXY: '${OUTBOUND_PROXY}'
+      HTTPS_PROXY: '${OUTBOUND_PROXY}'
+      NO_PROXY: 'localhost,127.0.0.1,::1'
+      TZ: Asia/Shanghai
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -T 5 -O /dev/null http://127.0.0.1:$$SERVER_PORT/health']
+      interval: 10s
+      timeout: 6s
+      retries: 18
+      start_period: 45s
+  postgres:
+    image: '${OPENLINK_POSTGRES_IMAGE:-postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325}'
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 512m
+    command: ['postgres', '-p', '${OPENLINK_DB_PORT}', '-c', 'listen_addresses=127.0.0.1', '-c', 'shared_buffers=64MB', '-c', 'max_connections=80']
+    environment:
+      POSTGRES_USER: openlink
+      POSTGRES_DB: openlink
+      POSTGRES_PASSWORD: '${POSTGRES_PASSWORD}'
+    volumes: ['./postgres_data:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-p', '${OPENLINK_DB_PORT}', '-U', 'openlink', '-d', 'openlink']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  redis:
+    image: '${OPENLINK_REDIS_IMAGE:-redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe}'
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 128m
+    environment:
+      REDISCLI_AUTH: '${REDIS_PASSWORD}'
+      OPENLINK_REDIS_PORT: '${OPENLINK_REDIS_PORT}'
+    command: ['sh', '-c', 'exec redis-server --bind 127.0.0.1 --port "$$OPENLINK_REDIS_PORT" --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction --requirepass "$$REDISCLI_AUTH"']
+    volumes: ['./redis_data:/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -p "$$OPENLINK_REDIS_PORT" ping']
+      interval: 5s
+      timeout: 5s
+      retries: 30
