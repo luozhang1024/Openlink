@@ -247,8 +247,11 @@ def upstream_request(path, params):
         if path == '/api.php' and status == 404:
             # The HTML documentation describes another query contract. Never
             # forward the merchant key to that unauthenticated lookup endpoint.
+            # Live contract verified 2026-12-28: type=2 selects our merchant
+            # out_trade_no; type=1 selects their Y-prefixed platform ID.
+            # The published type descriptions are reversed on this service.
             return upstream_request('/api/findorder',
-                                    {'order_no': params['out_trade_no'], 'type': '1'})
+                                    {'order_no': params['out_trade_no'], 'type': '2'})
         raise ProtocolError('upstream_http_error') from None
     except ProtocolError:
         raise

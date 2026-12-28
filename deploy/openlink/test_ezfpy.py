@@ -185,7 +185,7 @@ class Protocol(unittest.TestCase):
         self.assertEqual(result['code'], 200)
         fallback = opener.open.call_args_list[1][0][0]
         self.assertEqual(fallback.full_url, 'https://www.ezfpy.cn/api/findorder')
-        self.assertEqual(bridge.form(fallback.data.decode()), {'order_no': 'pay_test123', 'type': '1'})
+        self.assertEqual(bridge.form(fallback.data.decode()), {'order_no': 'pay_test123', 'type': '2'})
 
     def test_other_http_errors_do_not_fallback_or_leak_url(self):
         opener = MagicMock()
