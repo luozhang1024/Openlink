@@ -84,3 +84,8 @@ After the provider was changed to `https://pay.mapay.cn/xpay/epay/`, orders 16-1
 An unsigned empty POST from the app container reproduced the TLS EOF using its default proxy. The identical request with proxy bypass returned HTTP 200. Added only `pay.mapay.cn` to both NO_PROXY/no_proxy in the private deployment override, preserving existing exclusions and proxy settings. Validated Compose configuration and recreated only app. The previous override was saved privately on the board; deployment files and credentials are not committed.
 
 Verification: the default container request now reaches the gateway and receives JSON code 502 with a missing-merchant-ID message (expected for an empty request). Local/public Openlink health endpoints return 200. This verifies connectivity only; authenticated order creation, QR display, payment callbacks and balance crediting still require verification. No paid test or balance change was performed. The legacy qmb3568 tunnel remains disabled.
+
+
+### 二维码恢复确认
+
+用户在直连修复后确认“有二维码了”。这补充验证了真实订单二维码展示，不代表新网关的付款回调和余额入账已经验收。中文原因分析、复现命令、配置合并规则、重建与回滚步骤见 [二维码生成故障排查与修复](PAYMENT-QR-TROUBLESHOOTING.md)。
