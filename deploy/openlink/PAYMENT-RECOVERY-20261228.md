@@ -76,3 +76,11 @@ python deploy/openlink/audit-payment-origin.py --host luozhang@192.168.0.170 --o
 原生服务报告 reconciled paid orders count=3。每笔业务充值额度为 1，按各自订单原配置履约。这是三笔历史款已恢复的证据，不代表订单 15 或所有新收款都已验收。
 
 订单 15 的平台查询仍为 status=0，不能使用上述恢复方法补账。商户浏览器窗口最小化，当前 UI 工具无法读取；尚未检查收款通道识别状态和平台的本次收款关联记录。下一步需恢复显示已登录的商户后台窗口，再查通道与订单详情。
+
+## 2026-12-28 Mapay gateway connectivity repair
+
+After the provider was changed to `https://pay.mapay.cn/xpay/epay/`, orders 16-19 failed during creation. The application log reported `easypay create: Post ...: EOF`; the desktop QR message was a generic frontend translation of PAYMENT_GATEWAY_ERROR.
+
+An unsigned empty POST from the app container reproduced the TLS EOF using its default proxy. The identical request with proxy bypass returned HTTP 200. Added only `pay.mapay.cn` to both NO_PROXY/no_proxy in the private deployment override, preserving existing exclusions and proxy settings. Validated Compose configuration and recreated only app. The previous override was saved privately on the board; deployment files and credentials are not committed.
+
+Verification: the default container request now reaches the gateway and receives JSON code 502 with a missing-merchant-ID message (expected for an empty request). Local/public Openlink health endpoints return 200. This verifies connectivity only; authenticated order creation, QR display, payment callbacks and balance crediting still require verification. No paid test or balance change was performed. The legacy qmb3568 tunnel remains disabled.
