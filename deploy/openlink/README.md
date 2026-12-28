@@ -92,3 +92,7 @@ python -m unittest discover -p 'test_*.py'
 ```
 
 EDS 链接构造测试还需要 Node.js。测试只使用合成密钥。
+
+## 支付域名迁移检查
+
+2026-12-28 发现旧支付回调地址未随迁移更新，修复与待完成的财务验收见 [支付恢复记录](PAYMENT-RECOVERY-20261228.md)。停用旧隧道前应执行 audit-payment-origin.py，并处理在途订单；目前新充值暂时关闭，等待原订单有效回调与入账验收。
